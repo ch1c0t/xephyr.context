@@ -104,8 +104,9 @@ end
 
 describe "xephyr.context executable" do
   it "publishes changed Xvfb frames and shuts down cleanly on SIGTERM" do
-    display = ENV["XEPHYR_CONTEXT_TEST_DISPLAY"]? ||
-               raise "XEPHYR_CONTEXT_TEST_DISPLAY must name the Xvfb display allocated for integration specs"
+    display = ENV["XEPHYR_CONTEXT_TEST_DISPLAY"]?
+    pending! "requires the Xvfb display allocated by the integration test harness" unless display
+    display = display.not_nil!
     display_number = display.match(/\A:(\d+)\z/).try { |match| match[1].to_i? }
     unless display_number && display_number >= 1000
       raise "XEPHYR_CONTEXT_TEST_DISPLAY must be a display number at or above :1000 (got #{display.inspect})"

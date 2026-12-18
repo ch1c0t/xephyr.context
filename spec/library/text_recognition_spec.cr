@@ -49,6 +49,38 @@ describe "XephyrContext::TextRecognition" do
     end
   end
 
+  it "continues waiting when a custom text matcher rejects an intermediate frame" do
+    fixture = XephyrContextFixture.new
+    recognition = XephyrContext::TextRecognition.new(fixture.context)
+
+    begin
+      frame = ReadinessFrame.new
+      first_timestamp = Time.utc.to_unix_ms + 1_000
+      second_timestamp = first_timestamp + 1
+      matcher_calls = 0
+      matcher = ->(text : String) {
+        matcher_calls += 1
+        text.downcase.includes?("ready") && matcher_calls >= 2
+      }
+
+      spawn do
+        sleep 100.milliseconds
+        fixture.publish_frame(first_timestamp, frame.pixels, frame.width, frame.height)
+        sleep 750.milliseconds
+        fixture.publish_frame(second_timestamp, frame.pixels, frame.width, frame.height)
+      end
+
+      state = recognition.wait_until("second readiness frame", 10.seconds,
+        XephyrContext::ScreenRegion.full_screen, matcher)
+
+      state.timestamp.should eq(second_timestamp)
+      matcher_calls.should be >= 2
+    ensure
+      recognition.close
+      fixture.close
+    end
+  end
+
   it "unregisters its mutation callback and stops its worker on close" do
     fixture = XephyrContextFixture.new
     recognition = XephyrContext::TextRecognition.new(fixture.context)

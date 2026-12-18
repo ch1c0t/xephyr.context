@@ -747,8 +747,6 @@ class XephyrContext
         end
       end
       
-      # Uses the same background recognizer as wait_for_current_state. A region
-      # override is applied to subsequent frames for the duration of this wait.
       # Uses the shared background recognizer and can match either a literal
       # substring or a caller-supplied predicate over recognized text. The optional
       # trigger runs after the initial timestamp is captured, so frames produced

@@ -749,18 +749,24 @@ class XephyrContext
       
       # Uses the same background recognizer as wait_for_current_state. A region
       # override is applied to subsequent frames for the duration of this wait.
+      # Uses the shared background recognizer and can match either a literal
+      # substring or a caller-supplied predicate over recognized text. The optional
+      # trigger runs after the initial timestamp is captured, so frames produced
+      # while an action is being performed are still eligible for matching.
       def wait_until(
         expected : String,
         timeout : Time::Span? = nil,
-        region : ScreenRegion = ScreenRegion.full_screen
+        region : ScreenRegion = ScreenRegion.full_screen,
+        matcher : Proc(String, Bool)? = nil
       ) : State
-        wait_until(expected, timeout, region) {}
+        wait_until(expected, timeout, region, matcher) {}
       end
       
       def wait_until(
         expected : String,
         timeout : Time::Span? = nil,
         region : ScreenRegion = ScreenRegion.full_screen,
+        matcher : Proc(String, Bool)? = nil,
         &trigger
       ) : State
         raise "Text recognition is closed" if @closed
@@ -768,9 +774,9 @@ class XephyrContext
         baseline_timestamp = @context.latest_state.try(&.timestamp) || -1_i64
         @active_region = region
         Log.debug { "[TextRecognition] waiting for #{expected.inspect} in region=#{region.inspect}" }
+        started_at = Time.instant
         yield
       
-        started_at = Time.instant
         expected_text = expected.downcase
       
         loop do
@@ -788,7 +794,13 @@ class XephyrContext
               "OCR_ms=#{result.duration.total_milliseconds.round(1)} text=#{result.text.inspect}"
           end
       
-          if result.text.downcase.includes?(expected_text)
+          matched = if predicate = matcher
+            predicate.call(result.text)
+          else
+            result.text.downcase.includes?(expected_text)
+          end
+      
+          if matched
             Log.debug { "[TextRecognition] matched #{expected.inspect} at frame=#{result.timestamp}" }
             return result.state
           end
@@ -797,8 +809,8 @@ class XephyrContext
         unless @closed
           @active_region = @full_screen
           if state = @context.latest_state
-          enqueue(state)
-        end
+            enqueue(state)
+          end
         end
       end
       
